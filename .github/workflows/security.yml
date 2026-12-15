@@ -17,7 +17,20 @@ jobs:
           scanners: vuln
           format: json
           output: trivy.json
+      - name: Semgrep (code)
+        run: >
+          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.135.0
+          semgrep scan --config p/javascript --config p/typescript
+          --metrics=off --json --output semgrep.json
+      - name: Gitleaks (secrets)
+        run: >
+          docker run --rm -v "$PWD:/src" ghcr.io/gitleaks/gitleaks:v8.28.0
+          dir /src --redact --exit-code 0
+          --report-format json --report-path /src/gitleaks.json
       - uses: actions/upload-artifact@v6
         with:
           name: reports
-          path: '*.json'
+          path: |
+            trivy.json
+            semgrep.json
+            gitleaks.json
