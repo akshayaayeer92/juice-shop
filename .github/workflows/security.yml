@@ -1,0 +1,36 @@
+name: security-scan
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Create lockfile for dependency scanning
+        run: npm install --package-lock-only --ignore-scripts
+      - uses: aquasecurity/trivy-action@57a97c7e7821a5776cebc9bb87c984fa69cba8f1 # v0.35.0
+        with:
+          scan-type: fs
+          scanners: vuln
+          format: json
+          output: trivy.json
+      - name: Semgrep (code)
+        run: >
+          docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:1.135.0
+          semgrep scan --config p/javascript --config p/typescript
+          --metrics=off --json --output semgrep.json
+      - name: Gitleaks (secrets)
+        run: >
+          docker run --rm -v "$PWD:/src" ghcr.io/gitleaks/gitleaks:v8.28.0
+          dir /src --redact --exit-code 0
+          --report-format json --report-path /src/gitleaks.json
+      - uses: actions/upload-artifact@v6
+        with:
+          name: reports
+          path: |
+            trivy.json
+            semgrep.json
+            gitleaks.json
